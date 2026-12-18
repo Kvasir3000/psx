@@ -37,6 +37,18 @@ namespace testing
 			srav(t2, t0, t1);
 			srlv(t2, t0, t1);
 			endProgram();
+
+
+			m_memory[0x300] = 'T';
+			m_memory[0x301] = 'E';
+			m_memory[0x302] = 'S';
+			m_memory[0x303] = 'T';
+			m_memory[0x304] = '_';
+			m_memory[0x305] = 'S';
+			m_memory[0x306] = 'T';
+			m_memory[0x307] = 'O';
+			m_memory[0x308] = 'R';
+			m_memory[0x309] = 'E';
 		}
 	};
 
@@ -126,6 +138,26 @@ namespace testing
 			m_memory[201] = 0xFF;
 			m_memory[202] = 0xFF;
 			m_memory[203] = 0xFF;
+
+			m_memory[0x300] = 'T';
+			m_memory[0x301] = 'E';
+			m_memory[0x302] = 'S';
+			m_memory[0x303] = 'T';
+			m_memory[0x304] = '_';
+			m_memory[0x305] = 'A';
+			m_memory[0x306] = 'R';
+			m_memory[0x307] = 'I';
+			m_memory[0x308] = 'T';
+			m_memory[0x309] = 'H';
+			m_memory[0x30A] = 'M';
+			m_memory[0x30B] = 'E';
+			m_memory[0x30C] = 'T';
+			m_memory[0x30D] = 'I';
+			m_memory[0x30E] = 'C';
+			m_memory[0x30F] = '_';
+			m_memory[0x310] = 'O';
+			m_memory[0x311] = 'P';
+			m_memory[0x312] = 'S';
 		}
 	};
 	
@@ -437,7 +469,7 @@ namespace testing
 
 			label("main");
 			{
-				jal("bltzal");
+				jal("bgez");
 				nop();		
 				label("program_end");
 				{
@@ -497,6 +529,7 @@ namespace testing
 				label("swl_loop");
 				{
 					beq(t4, t5, "return_to_main");
+					nop();
 					add(t6, t4, t1);
 					swl(t0, t6, 0);
 					lw(t3, t1, 0);

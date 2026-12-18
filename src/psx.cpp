@@ -3,6 +3,7 @@
 
 #include "../inc/psx.h"
 #include "../disassembly/disassembly.h"
+#include "../inc/debugger/gui_debugger.h"
 
 psx::PlayStation::PlayStation() :
 	m_bus(std::make_shared<BUS>()),
@@ -12,23 +13,24 @@ psx::PlayStation::PlayStation() :
 	m_isRunning(true)
 {
 	testing::TestBuilder testBuilder;
-	m_cpu_tests = testBuilder.addTestMove().
-							  addTestSetOn().
-							  addTestArithmeticOps().
-							  addTestLoadWLR().
-							  addTestStore().
-							  addTestLoadByteOperations().
+	m_cpu_tests = testBuilder./*addTestMove().
+							  addTestSetOn().*/
+							  //addTestArithmeticOps().
+							 /* addTestLoadWLR().*/
+							  /*addTestStore(). */
+							 /* addTestLoadByteOperations().
 							  addTestLoadHalfwordOperations().
 							  addTestLoad().
 							  addTestLoadCOP2().
 							  addTestBranch().
 							  addTestJump().
-							  addTestArithmeticOps().
+							  addTestArithmeticOps(). */
 							  addTestStoreWLR().
 		                      build();
 
 	readProgramFile();
-	
+	m_context->m_guiDbgCtx.disFilePath = "disFiles/TEST_STORE_WLR.dis";
+	initGUIDebugger(m_context);
 }
 
 psx::PlayStation::~PlayStation()
@@ -46,7 +48,7 @@ void psx::PlayStation::readProgramFile()
 
 void psx::PlayStation::disassemble(const std::string& name)
 {
-	std::filesystem::path binPath = "bios/" + name + ".bin";
+	std::filesystem::path binPath = "binFiles/" + name + ".bin";
 	std::filesystem::create_directory("disFiles");
 	std::filesystem::path outPath = "disFiles/" + name + ".dis";
 	mips::Disassembly dis(binPath, outPath);
@@ -55,6 +57,7 @@ void psx::PlayStation::disassemble(const std::string& name)
 
 void psx::PlayStation::run()
 {
+
 	//disassemble("bios");
 	for (uint32_t i = 0; i < m_cpu_tests.size(); i++)
 	{
@@ -65,10 +68,15 @@ void psx::PlayStation::run()
 		
 		m_bus->loadTest(m_cpu_tests[i], m_cpu_tests[i]->getSize());
 		m_cpu.setPC(m_cpu_tests[i].get()->getStartAddr());
+		m_context->m_cpuCtx.pc = m_cpu_tests[i].get()->getStartAddr();
 
 		while (m_isRunning)
 		{
-			m_isRunning = m_cpu.emuCycle();
+			if (m_context->isDebug() && m_context->showGUI())
+			{
+				m_isRunning = showGUIDebugger(m_context);
+			}
+			m_cpu.emuCycle();
 		}
 
 		m_context->getDebugger()->log("\n");

@@ -18,7 +18,7 @@ mips::CPU::CPU(std::shared_ptr<psx::Context> context) :
 
 mips::CPU::CPU()
 {
-
+	 
 }
 
 mips::CPU::~CPU()
@@ -31,9 +31,18 @@ bool mips::CPU::emuCycle()
 	{
 		return false;
 	}
+	
 
 	if (m_delaySlot.status != cpu_constants::DelaySlotState::Execute)
 	{
+		if (m_pc == 0x10)
+		{
+			int a = 4; 
+		}
+		if (m_context->isDebug() && m_context->m_guiDbgCtx.breakMode && !m_context->m_guiDbgCtx.runCycle)
+		{
+			return true;
+		}
 		fetchInstruction();
 		m_instructionCallback = m_decoder.getCallback(m_instruction);
 		executeInstruction();
@@ -48,6 +57,8 @@ bool mips::CPU::emuCycle()
 	{
 		executeDelayedLoad();
 	}
+
+	updateContext();
 
 	return true; 
 }
@@ -112,6 +123,22 @@ void mips::CPU::executeDelayedLoad()
 	m_delayLoads.pop();
 }
 
+
+void mips::CPU::updateContext()
+{
+	if (m_context->m_guiDbgCtx.breakMode)
+	{
+		m_context->m_guiDbgCtx.runCycle = false;
+	}
+
+	m_context->m_cpuCtx.pc = m_pc;
+	m_context->m_cpuCtx.hi = m_hi;
+	m_context->m_cpuCtx.lo = m_lo;
+	for (uint32_t i = 0; i < cpu_constants::NUMBER_OF_REGISTERS; i++)
+	{
+		m_context->m_cpuCtx.registerFile[i] = m_registerFile[i];
+	}
+}
 
 void mips::CPU::raiseException(std::string exception)
 {

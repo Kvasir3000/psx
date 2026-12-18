@@ -1,6 +1,6 @@
 #include <iomanip>
 
-#include "../inc/debugger.h"
+#include "../inc/debugger/debugger.h"
 
 namespace psx
 {

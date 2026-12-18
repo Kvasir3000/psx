@@ -25,11 +25,30 @@ namespace psx
 		void     reset();
 
 		uint32_t getMemorySize();
+		
+		enum class StoreSize
+{
+			BYTE,
+			HALFWORD,
+			WORD = 3
+		};
+		struct BusWriteInfo
+		{
+			uint32_t  addr;
+			StoreSize storeSize;
+			bool      dirty;
+			void setBusWriteInfo(bool dirty, StoreSize size= StoreSize::BYTE, uint32_t addr = 0)
+			{
+				this->dirty = dirty;
+				storeSize = size; 
+				this->addr = addr;
+			}
+		};
+		BusWriteInfo m_guiData;
 
 	private:
-
+		
 		static constexpr uint32_t MEMORY_SIZE = 0x7FFF10;
-		std::vector<uint8_t> m_memory;
-	
+		std::vector<uint8_t>	  m_memory;
 	};
 }

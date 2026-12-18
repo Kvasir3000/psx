@@ -16,7 +16,11 @@ file(GLOB SDL3_HEADERS
 )
 
 file(GLOB IMGUI_HEADERS
-	"inc/imgui/*.*"
+	"inc/imgui/*.h"
+)
+
+file(GLOB IMGUI_CPP
+	"inc/imgui/*.cpp"
 )
 
 set(CPU_SOURCES
@@ -51,6 +55,13 @@ set(DISASSEMBLY_SOURCES
    disassembly/disassembly.h
 )
 
+set(DEBUGGER_SOURCES
+   src/debugger/debugger.cpp
+   src/debugger/gui_debugger.cpp
+
+   inc/debugger/debugger.h
+   inc/debugger/gui_debugger.h
+)
 set(CONSTANTS_SOURCES
    inc/constants/debugger_constants.h
    inc/constants/cpu_constants.h
@@ -59,6 +70,7 @@ set(CONSTANTS_SOURCES
 
 set(SOURCES
    ${CPU_SOURCES}
+   ${DEBUGGER_SOURCES}
    ${DISASSEMBLY_SOURCES}
    ${TEST_SOURCES}
    ${CONSTANTS_SOURCES}
@@ -66,14 +78,13 @@ set(SOURCES
    src/psx.cpp 
    src/context.cpp
    src/bus.cpp 
-   src/debugger.cpp
    inc/bus.h
    inc/context.h
-   inc/debugger.h
    inc/psx.h
    ${VULKAN_HEADERS}
    ${SDL3_HEADERS}
    ${IMGUI_HEADERS}
+   ${IMGUI_CPP}
 )
 
 add_executable(psx ${SOURCES})

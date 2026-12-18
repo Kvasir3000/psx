@@ -1,8 +1,10 @@
 #pragma once
 #include <memory>
+#include <string>
 
 #include "../inc/bus.h"
-#include "../inc/debugger.h"
+#include "../inc/debugger/debugger.h"
+#include "../inc/constants/cpu_constants.h"
 
 
 namespace psx
@@ -13,12 +15,31 @@ namespace psx
 		std::shared_ptr<BUS>      m_bus;
 		bool                      m_isDebugMode;
 		std::shared_ptr<Debugger> m_debugger;
-		
-		 
+		bool					  m_showGUI;
+
 	public:
 		Context(std::shared_ptr<BUS> bus, std::shared_ptr<psx::Debugger> debugger);
 		std::shared_ptr<BUS> getBus();
 		bool isDebug();
+		bool showGUI();
 		std::shared_ptr<Debugger> getDebugger();
+
+		struct CPUContext
+		{
+			uint32_t												 pc;
+			std::array<uint32_t, cpu_constants::NUMBER_OF_REGISTERS> registerFile;
+			uint32_t											     hi; 
+			uint32_t											     lo;	
+		};
+
+		struct GUIDebugContext
+		{
+			std::string				  disFilePath;
+			bool                      runCycle;
+			bool                      breakMode;
+		};
+		CPUContext		m_cpuCtx;
+		GUIDebugContext m_guiDbgCtx;
+
 	};
 }
