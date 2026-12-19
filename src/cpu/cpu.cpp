@@ -35,10 +35,6 @@ bool mips::CPU::emuCycle()
 
 	if (m_delaySlot.status != cpu_constants::DelaySlotState::Execute)
 	{
-		if (m_pc == 0x10)
-		{
-			int a = 4; 
-		}
 		if (m_context->isDebug() && m_context->m_guiDbgCtx.breakMode && !m_context->m_guiDbgCtx.runCycle)
 		{
 			return true;
@@ -47,18 +43,21 @@ bool mips::CPU::emuCycle()
 		m_instructionCallback = m_decoder.getCallback(m_instruction);
 		executeInstruction();
 		m_pc += cpu_constants::WORD_SIZE_BYTES;
+		updateContext();
 	}
 	else
 	{
 		executeDelayedBranch();
+		updateContextPC();
+		toggleRunCycle();
+		m_context->m_cpuCtx.pendingJump = false;
 	}
 	
 	if (!m_delayLoads.empty() && m_delayLoads.front().status == cpu_constants::DelaySlotState::Execute)
 	{
 		executeDelayedLoad();
+		updateContext();
 	}
-
-	updateContext();
 
 	return true; 
 }
@@ -124,20 +123,39 @@ void mips::CPU::executeDelayedLoad()
 }
 
 
-void mips::CPU::updateContext()
+void mips::CPU::toggleRunCycle()
 {
 	if (m_context->m_guiDbgCtx.breakMode)
 	{
 		m_context->m_guiDbgCtx.runCycle = false;
 	}
+}
 
+void mips::CPU::updateContextPC()
+{
 	m_context->m_cpuCtx.pc = m_pc;
+}
+
+void mips::CPU::updateContextRegisters()
+{
+	m_context->m_cpuCtx.dirtyRegister = -1;
+	m_context->m_cpuCtx.dirtyRegister = m_context->m_cpuCtx.hi != m_hi ? 32 : m_context->m_cpuCtx.dirtyRegister;
+	m_context->m_cpuCtx.dirtyRegister = m_context->m_cpuCtx.lo != m_lo ? 33 : m_context->m_cpuCtx.dirtyRegister;
 	m_context->m_cpuCtx.hi = m_hi;
 	m_context->m_cpuCtx.lo = m_lo;
 	for (uint32_t i = 0; i < cpu_constants::NUMBER_OF_REGISTERS; i++)
 	{
+		m_context->m_cpuCtx.dirtyRegister = m_context->m_cpuCtx.registerFile[i] != m_registerFile[i] ? i : m_context->m_cpuCtx.dirtyRegister;
 		m_context->m_cpuCtx.registerFile[i] = m_registerFile[i];
 	}
+}
+
+void mips::CPU::updateContext()
+{
+	toggleRunCycle();
+	updateContextPC();
+	updateContextRegisters();
+	m_context->m_cpuCtx.pendingJump = m_delaySlot.status == cpu_constants::DelaySlotState::Execute;
 }
 
 void mips::CPU::raiseException(std::string exception)

@@ -592,4 +592,11 @@ namespace testing
 		}
 	};
 
+	class Bios : public Test
+	{
+	public:
+		Bios() : Test("BIOS") {
+			loadBinary("bios/bios.bin");
+		};
+	};
 }

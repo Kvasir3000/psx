@@ -55,6 +55,11 @@ static std::vector<std::string>            g_disFile;
 static std::unordered_map<uint32_t, bool>  g_selectedLines;
 
 ImFont*                         g_asciiFont;
+bool                            g_showGoToMemoryWindow = false;
+uint32_t                        g_goToAddr = 0;
+uint32_t                        g_goToAddrCache = 0;
+uint32_t                        g_goToAddrFlag = false;
+
 
 ImGuiWindowFlags g_windowFlags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoTitleBar;
 bool  g_goToPC = false;
@@ -474,6 +479,53 @@ ImVec2 g_windowsCfg[static_cast<uint32_t>(Windows::ALL)] =
     {{}, {}},
 };
 
+
+bool isHexademical(char* val)
+{
+    if (val[0] == '\0' || val[1] == '\0')
+    {
+        return false;
+    }
+    for (uint32_t d = 0; d < 2; d++)
+    {
+        if (val[d] >= '0' && val[d] <= '9')
+        {
+            return true;
+        }
+        if (val[d] >= 'a' && val[d] <= 'f')
+        {
+            return true;
+        }
+        if (val[d] >= 'A' && val[d] <= 'F')
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void renderTerminalWindow(std::shared_ptr<psx::Context>& simulationContext)
+{
+    bool pClose = true;
+
+
+    ImGui::Begin("Terminal", &pClose, g_windowFlags | ImGuiWindowFlags_NoBringToFrontOnFocus);
+    ImGuiViewport* viewPort = ImGui::GetMainViewport();
+    ImVec2 terminalPosition = { viewPort->WorkPos.x + (viewPort->WorkSize.x / 2 - 700.00f), viewPort->WorkPos.y };
+    ImGui::SetWindowPos("Terminal", terminalPosition);
+    ImVec2 terminalSize = {740.00f, viewPort->WorkSize.y };
+    ImGui::SetWindowSize(terminalSize);
+    ImGui::SeparatorText("Terminal");
+    ImGui::Text(">");
+    ImGui::End();
+
+    ImVec2 p0 = { viewPort->WorkPos.x + (viewPort->WorkSize.x / 2 - 700.00f) + 740.00f, viewPort->WorkPos.y };
+    ImVec2 p1 = { viewPort->WorkPos.x + (viewPort->WorkSize.x / 2 - 700.00f) + 740.00f, viewPort->Size.y };
+    ImVec4 lineColor = ImVec4(0.5f, 0.5f, 0.5f, 1.0f);
+    ImU32 staticLineColor = ImColor(lineColor);
+    ImGui::GetForegroundDrawList()->AddLine(p0, p1, staticLineColor, 1.0f);
+}
+
 void renderDisWindow(std::shared_ptr<psx::Context>& simulationContext)
 {
     bool pClose = true;
@@ -487,7 +539,7 @@ void renderDisWindow(std::shared_ptr<psx::Context>& simulationContext)
     ImGuiViewport* viewPort = ImGui::GetMainViewport();
     ImVec2 windowTestPosition = { viewPort->WorkPos.x, viewPort->WorkPos.y };
     ImGui::SetWindowPos("Dis", windowTestPosition);
-    ImVec2 windowTestSize = { viewPort->WorkSize.x / 2, viewPort->WorkSize.y };
+    ImVec2 windowTestSize = { viewPort->WorkSize.x / 2 - 700.00f, viewPort->WorkSize.y };
     ImGuiStyle& style = ImGui::GetStyle();
     style.WindowBorderSize = 0.0f;
     ImGuiListClipper clipper;
@@ -496,7 +548,7 @@ void renderDisWindow(std::shared_ptr<psx::Context>& simulationContext)
     if (g_goToPC)
     {
         float lineHeight = ImGui::GetTextLineHeightWithSpacing();
-        ImGui::SetScrollY((simulationContext->m_cpuCtx.pc / 4 - 20) * lineHeight);
+        ImGui::SetScrollY((simulationContext->m_cpuCtx.pc / 4) * lineHeight - (ImGui::GetWindowHeight() / 2));
         g_goToPC = false;
     }
 
@@ -504,7 +556,7 @@ void renderDisWindow(std::shared_ptr<psx::Context>& simulationContext)
     {
         for (auto& selectedLine : g_selectedLines)
         {
-            if (simulationContext->m_cpuCtx.pc == (selectedLine.first * 4) && selectedLine.second)
+            if (simulationContext->m_cpuCtx.pc == (selectedLine.first * 4) && selectedLine.second && !simulationContext->m_cpuCtx.pendingJump)
             {
                 simulationContext->m_guiDbgCtx.breakMode = true;
                 simulationContext->m_guiDbgCtx.runCycle = false;
@@ -512,8 +564,7 @@ void renderDisWindow(std::shared_ptr<psx::Context>& simulationContext)
                 {
                     float lineHeight = ImGui::GetTextLineHeightWithSpacing();
                     uint32_t instructionCount = simulationContext->m_cpuCtx.pc / 4;
-                    uint32_t offset = instructionCount < 20 ? 0 : 20;
-                    ImGui::SetScrollY((instructionCount - offset) * lineHeight);
+                    ImGui::SetScrollY((instructionCount * lineHeight - ImGui::GetWindowHeight() / 2));
                     g_scrolDisWindow = false;
                 }
             }
@@ -555,8 +606,8 @@ void renderDisWindow(std::shared_ptr<psx::Context>& simulationContext)
 
     ImGui::SetWindowSize(windowTestSize);
     ImGui::PopStyleColor(3);
-    ImVec2 p0 = { viewPort->WorkSize.x / 2,viewPort->WorkPos.y }; 
-    ImVec2 p1 = { viewPort->WorkSize.x / 2,viewPort->Size.y };
+    ImVec2 p0 = { viewPort->WorkSize.x / 2 - 700.00f,viewPort->WorkPos.y }; 
+    ImVec2 p1 = { viewPort->WorkSize.x / 2 - 700.00f,viewPort->Size.y };
     ImVec4 lineColor = ImVec4(0.5f, 0.5f, 0.5f, 1.0f);
     ImU32 staticLineColor = ImColor(lineColor);
     ImGui::GetForegroundDrawList()->AddLine(p0, p1, staticLineColor, 1.0f);
@@ -568,7 +619,7 @@ void renderDisWindow(std::shared_ptr<psx::Context>& simulationContext)
 }
 
 
-void renderRegister(int32_t value, uint32_t idx, const std::string& regName="")
+void renderRegister(int32_t value, uint32_t idx, int32_t dirtyRegister, const std::string& regName="")
 {
     ImGuiInputTextFlags flags = ImGuiInputTextFlags_CharsHexadecimal | ImGuiInputTextFlags_ReadOnly;
     std::string registerName = mips::REGISTER_NAMING_MAP[idx];
@@ -577,13 +628,20 @@ void renderRegister(int32_t value, uint32_t idx, const std::string& regName="")
     std::string label = "##" + registerName;
     ImGui::Text(registerName.c_str()); ImGui::SameLine();
     ImGui::SetNextItemWidth(63.0f);
+    bool modifiedReg = false;
+    if (dirtyRegister == idx || (dirtyRegister == 32 && regName == "hi") || (dirtyRegister == 33 && regName == "lo"))
+    {
+        modifiedReg = true;
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.7f, 0.2f, 0.2f, 1.0f));
+    }
+
     //ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.5f);
     ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.5f, 0.5f, 0.5f, 1.0f));
     ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.0f, 0.0f, 0.0f, 1.0f));
     ImGui::PushStyleColor(ImGuiCol_BorderShadow, ImVec4(0.0f, 0.0f, 0.0f, 1.0f));
     ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(0.0f, 0.0f, 0.0f, 1.0f));
     ImGui::InputInt(label.c_str(), &value, 0, 0, flags);
-    ImGui::PopStyleColor(4);
+    ImGui::PopStyleColor(modifiedReg ? 5 : 4);
     //ImGui::PopStyleVar(1);
 };
 
@@ -591,14 +649,17 @@ void renderRegisters(std::shared_ptr<psx::Context>& simulationContext)
 {
     bool pClose = false;
     ImGuiViewport* viewPort = ImGui::GetMainViewport();
-    ImVec2 windowTestPosition = { viewPort->WorkSize.x / 2, viewPort->WorkPos.y };
-    ImVec2 windowTestSize = { viewPort->WorkSize.x / 2, viewPort->WorkPos.y + 285.0f};
+    ImVec2 windowTestPosition = { viewPort->WorkSize.x / 2 + 40.00f, viewPort->WorkPos.y };
+    ImVec2 windowTestSize = { viewPort->WorkSize.x / 2 + 40.00f, viewPort->WorkPos.y + 285.0f};
     ImGui::Begin("Registers", &pClose, g_windowFlags);
     ImGui::SetWindowSize(windowTestSize);
     ImGui::SetWindowPos("Registers", windowTestPosition);
     ImGui::SetWindowFontScale(0.82f);
     ImGuiInputTextFlags flags = ImGuiInputTextFlags_CharsHexadecimal | ImGuiInputTextFlags_ReadOnly;
     using namespace::testing;
+    psx::Context::CPUContext ctx = simulationContext->m_cpuCtx;
+
+    auto renderRegisterWrapper = [&ctx](uint32_t idx)->void { renderRegister(ctx.registerFile[idx], idx, ctx.dirtyRegister); };
     ImGui::SeparatorText("CPU registers values");
     ImGui::BeginTable("Registers", 6);
     ImGui::TableNextRow();
@@ -616,86 +677,86 @@ void renderRegisters(std::shared_ptr<psx::Context>& simulationContext)
     ImGui::Text("k#");  
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(0);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[at], at);
+    renderRegisterWrapper(at);
     ImGui::TableSetColumnIndex(1);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[v0], v0);
+    renderRegisterWrapper(v0);
     ImGui::TableSetColumnIndex(2);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[a0], a0);
+    renderRegisterWrapper(a0);
     ImGui::TableSetColumnIndex(3);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[t0], t0);
+    renderRegisterWrapper(t0);
     ImGui::TableSetColumnIndex(4);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[s0], s0);
+    renderRegisterWrapper(s0);
     ImGui::TableSetColumnIndex(5);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[k0], k0);
+    renderRegisterWrapper(k0);
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(0);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[gp], gp);
+    renderRegisterWrapper(gp);
     ImGui::TableSetColumnIndex(1);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[v1], v1);
+    renderRegisterWrapper(v1);
     ImGui::TableSetColumnIndex(2);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[a1], a1);
+    renderRegisterWrapper(a1);
     ImGui::TableSetColumnIndex(3);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[t1], t1);
+    renderRegisterWrapper(t1);
     ImGui::TableSetColumnIndex(4);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[s1], s1);
+    renderRegisterWrapper(s1);
     ImGui::TableSetColumnIndex(5);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[k1], k1);
+    renderRegisterWrapper(k1);
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(0);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[sp], sp);
+    renderRegisterWrapper(sp);
     ImGui::TableSetColumnIndex(2);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[a2], a2);
+    renderRegisterWrapper(a2);
     ImGui::TableSetColumnIndex(3);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[t2], t2);
+    renderRegisterWrapper(t2);
     ImGui::TableSetColumnIndex(4);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[s2], s2);
+    renderRegisterWrapper(s2);
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(0);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[fp], fp);
+    renderRegisterWrapper(fp);
     ImGui::TableSetColumnIndex(2);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[a3], a3);
+    renderRegisterWrapper(a3);
     ImGui::TableSetColumnIndex(3);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[t3], t3);
+    renderRegisterWrapper(t3);
     ImGui::TableSetColumnIndex(4);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[s3], s3);
+    renderRegisterWrapper(s3);
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(0);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[ra], ra);
+    renderRegisterWrapper(ra);
     ImGui::TableSetColumnIndex(3);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[t4], t4);
+    renderRegisterWrapper(t4);
     ImGui::TableSetColumnIndex(4);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[s4], s4);
+    renderRegisterWrapper(s4);
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(0);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[zero], zero, "$0: ");
+    renderRegister(ctx.registerFile[zero], zero, -1,  "$0: ");
     ImGui::TableSetColumnIndex(3);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[t5], t5);
+    renderRegisterWrapper(t5);
     ImGui::TableSetColumnIndex(4);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[s5], s5);
+    renderRegisterWrapper(s5);
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(0);
-    renderRegister(simulationContext->m_cpuCtx.hi, 0, "$hi:");
+    renderRegister(ctx.hi, 0, ctx.dirtyRegister,  "$hi:");
     ImGui::TableSetColumnIndex(3);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[t6], t6);
+    renderRegisterWrapper(t6);
     ImGui::TableSetColumnIndex(4);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[s6], s6);
+    renderRegisterWrapper(s6);
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(0);
-    renderRegister(simulationContext->m_cpuCtx.lo, 0, "$lo:");
+    renderRegister(ctx.lo, 0, ctx.dirtyRegister,  "$lo:");
     ImGui::TableSetColumnIndex(3);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[t7], t7);
+    renderRegisterWrapper(t7);
     ImGui::TableSetColumnIndex(4);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[s7], s7);
+    renderRegisterWrapper(s7);
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(3);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[t8], t8);;
+    renderRegisterWrapper(t8);
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(3);
-    renderRegister(simulationContext->m_cpuCtx.registerFile[t9], t9);
+    renderRegisterWrapper(t9);
     ImGui::EndTable();
     ImGui::End();
 
-    ImVec2 p0 = { viewPort->WorkSize.x / 2, viewPort->WorkPos.y + 300.0f};
+    ImVec2 p0 = { viewPort->WorkSize.x / 2 + 40.00f, viewPort->WorkPos.y + 300.0f};
     ImVec2 p1 = { viewPort->WorkSize.x, viewPort->WorkPos.y + 300.0f};
     ImVec4 lineColor = ImVec4(0.5f, 0.5f, 0.5f, 1.0f);
     ImU32 staticLineColor = ImColor(lineColor);
@@ -707,8 +768,8 @@ void renderMemory(std::shared_ptr<psx::Context>& simulationContext)
     bool pClose = false;
     ImGuiViewport* viewPort = ImGui::GetMainViewport();
 
-    ImVec2 memoryHeaderWindowPosition = { viewPort->WorkSize.x / 2, viewPort->WorkPos.y + 300.0f };
-    ImVec2 memoryHeaderWindowSize = { viewPort->WorkSize.x / 2, viewPort->WorkPos.y + 300.0f + 40.0f };
+    ImVec2 memoryHeaderWindowPosition = { viewPort->WorkSize.x / 2 + 40.00f, viewPort->WorkPos.y + 300.0f };
+    ImVec2 memoryHeaderWindowSize = { viewPort->WorkSize.x / 2 + 40.00f, viewPort->WorkPos.y + 300.0f + 40.0f };
     ImGui::Begin("Memory Header", &pClose, g_windowFlags | ImGuiWindowFlags_NoBringToFrontOnFocus);
     ImGui::SetWindowSize(memoryHeaderWindowSize);
     uint32_t rowBytes = 16;
@@ -731,15 +792,18 @@ void renderMemory(std::shared_ptr<psx::Context>& simulationContext)
     }
     ImGui::SameLine();
     ImGui::Text("     ASCII");
+
     ImGui::PopStyleColor(5);
     ImGui::Text("__________________________________________________________________________________");
+
     ImGui::SetWindowPos("Memory Header", memoryHeaderWindowPosition);
     ImGui::End();
 
-    ImVec2 memoryWindowPosition = { viewPort->WorkSize.x / 2, viewPort->WorkPos.y + 300.0f + ImGui::GetTextLineHeight() + 40.0f };
-    ImVec2 memoryWindowSize = { viewPort->WorkSize.x / 2, viewPort->WorkSize.y };
+    ImVec2 memoryWindowPosition = { viewPort->WorkSize.x / 2 + 40.00f, viewPort->WorkPos.y + 300.0f + ImGui::GetTextLineHeight() + 40.0f };
+    ImVec2 memoryWindowSize = { viewPort->WorkSize.x / 2 - 40.00f, viewPort->WorkSize.y };
     ImGui::Begin("Memory", &pClose, g_windowFlags);
     ImGui::SetWindowSize(memoryWindowSize);
+    ImGui::SetWindowPos("Memory", memoryWindowPosition);
     ImGuiListClipper memoryClipper;
     std::shared_ptr<psx::BUS> bus = simulationContext->getBus();
 
@@ -748,9 +812,16 @@ void renderMemory(std::shared_ptr<psx::Context>& simulationContext)
         if (bus->m_guiData.addr)
         {
             uint32_t addrY = ((bus->m_guiData.addr >> 4) << 4) / rowBytes;
-            ImGui::SetScrollY(addrY * ImGui::GetTextLineHeight());
+            ImGui::SetScrollY((addrY * ImGui::GetFrameHeightWithSpacing()) - (ImGui::GetWindowHeight() * 0.5f));
             g_scrollMemoryWindow = false;
         }
+    }
+
+    if (g_goToAddrFlag && g_goToAddr != g_goToAddrCache)
+    {
+        uint32_t addrY = g_goToAddr / rowBytes;
+        ImGui::SetScrollY((addrY * ImGui::GetFrameHeightWithSpacing()) - (ImGui::GetWindowHeight() * 0.5f));
+        g_goToAddrCache = g_goToAddr;
     }
 
 
@@ -779,6 +850,7 @@ void renderMemory(std::shared_ptr<psx::Context>& simulationContext)
 
                 bool highlightAddr = bus->m_guiData.addr <= memoryAddr && bus->m_guiData.addr + size >= memoryAddr;
                 highlightAddr = highlightAddr && bus->m_guiData.dirty && simulationContext->m_guiDbgCtx.breakMode;
+                bool higlightGoToAddr = g_goToAddrFlag && memoryAddr == g_goToAddr;
 
                 ImGui::SameLine();
                 char buf[3];
@@ -790,39 +862,28 @@ void renderMemory(std::shared_ptr<psx::Context>& simulationContext)
                 {
                     ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.84f, 0.0f, 0.0f, 1.0f));
                 }
+
+                if (higlightGoToAddr)
+                {
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.84f, 0.84f, 0.0f, 1.0f));
+                }
+
                 if (ImGui::InputText(label.c_str(), buf, 3, ImGuiInputTextFlags_CharsHexadecimal | ImGuiInputTextFlags_CharsUppercase | ImGuiInputTextFlags_CharsNoBlank))
                 {
-                    auto isHexademical = [](char* val)->bool
-                    {
-                            if (val[0] == '\0' || val[1] == '\0')
-                            {
-                                return false;
-                            }
-                            for (uint32_t d = 0; d < 2; d++)
-                            {
-                                if (val[d] >= '0' && val[d] <= '9')
-                                {
-                                    return true;
-                                }
-                                if (val[d] >= 'a' && val[d] <= 'f')
-                                {
-                                    return true;
-                                }
-                                if (val[d] >= 'A' && val[d] <= 'F')
-                                {
-                                    return true;
-                                }
-                            }
-                            return false;
-                    };
                     if (isHexademical(buf))
                     {
                         bus->storeByte(memoryAddr, std::stoi(buf, nullptr, 16));
                     }
                 };
+
                 if (highlightAddr)
                 {
-                    highlightAddr = false;
+                    g_goToAddrFlag = false;
+                    ImGui::PopStyleColor(1);
+                }
+
+                if (higlightGoToAddr)
+                {
                     ImGui::PopStyleColor(1);
                 }
             }
@@ -842,7 +903,50 @@ void renderMemory(std::shared_ptr<psx::Context>& simulationContext)
             ImGui::PopFont();
         }
     }
-    ImGui::SetWindowPos("Memory", memoryWindowPosition);
+
+    if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_G))
+    {        
+        g_showGoToMemoryWindow = !g_showGoToMemoryWindow;
+        g_goToAddrFlag = false;
+    }
+
+    if (g_showGoToMemoryWindow)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.5f, 0.5f, 0.5f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.0f, 0.0f, 0.0f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_BorderShadow, ImVec4(0.0f, 0.0f, 0.0f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(0.0f, 0.0f, 0.0f, 1.0f));
+        ImGui::Begin(">MemoryGoTo", &pClose, g_windowFlags | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+        ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
+        ImVec2 cursorWindowPosition = { viewPort->Size.x / 2 + 40.00f, viewPort->Size.y - 35.0f };
+        ImVec2 cursorWindowSize = { 20.0f, 35.0f };
+        ImGui::SetNextItemWidth(40.0f);
+        ImGui::SetWindowPos(cursorWindowPosition);
+        ImGui::SetWindowSize(cursorWindowSize);
+        char cursorBuf[] = "> \0";
+        ImGui::BeginDisabled();
+        ImGui::InputText("##GoToAddrWindow", cursorBuf, 3, ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_CharsUppercase | ImGuiInputTextFlags_NoUndoRedo);
+        ImGui::EndDisabled();
+        ImGui::End();
+
+        ImGui::Begin("Go to memory", &pClose, g_windowFlags | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+        ImVec2 goToMemoryWindow = { viewPort->WorkSize.x / 2 + 60.00f, viewPort->Size.y - 35.0f};
+        ImVec2 goToMemoryWindowSize = { viewPort->WorkSize.x / 2 - 60.00f, 35.0f };
+        ImGui::SetWindowPos(goToMemoryWindow);
+        ImGui::SetWindowSize(goToMemoryWindowSize);
+        char buf[8] = "\0";
+        ImGui::SetKeyboardFocusHere();
+        if (ImGui::InputText("##GoToAddrWindow", buf, 8, ImGuiInputTextFlags_CharsHexadecimal | ImGuiInputTextFlags_CharsUppercase))
+        {
+            if (isHexademical(buf))
+            {
+                g_goToAddr = std::stoi(buf, nullptr, 16);
+                g_goToAddrFlag = true;
+            }
+        }
+        ImGui::PopStyleColor(4);
+        ImGui::End();
+    }
     ImGui::End();
 }
 
@@ -872,7 +976,6 @@ void renderTopBarMenu(std::shared_ptr<psx::Context>& simulationContext)
         if (ImGui::MenuItem("Break"))
         {
             simulationContext->m_guiDbgCtx.breakMode = true;
-            //std::cout << "BREAK\n";
             resetMemoryHighlight = true;
             g_scrollMemoryWindow = true;
         }
@@ -887,6 +990,8 @@ void renderTopBarMenu(std::shared_ptr<psx::Context>& simulationContext)
     if (resetMemoryHighlight)
     {
         simulationContext->getBus()->m_guiData.setBusWriteInfo(false);
+        simulationContext->m_cpuCtx.dirtyRegister = -1;
+        g_goToAddrCache = 0;
     }
 
     ImGuiViewport* viewPort = ImGui::GetMainViewport();
@@ -944,6 +1049,7 @@ bool showGUIDebugger(std::shared_ptr<psx::Context>& simulationContext)
         ImGuiStyle& style =  ImGui::GetStyle();
         style.Colors[ImGuiCol_WindowBg] = { 0.0f, 0.0f, 0.0f, 1.0f };
 
+        renderTerminalWindow(simulationContext);
         renderDisWindow(simulationContext);
         renderTopBarMenu(simulationContext);
         renderRegisters(simulationContext);

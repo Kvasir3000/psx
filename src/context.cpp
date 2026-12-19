@@ -5,7 +5,7 @@ psx::Context::Context(std::shared_ptr<psx::BUS> bus, std::shared_ptr<psx::Debugg
 	m_debugger(debugger),
 	m_isDebugMode(true),
 	m_showGUI(true),
-	m_cpuCtx{ 0, {0}, 0, 0 },
+	m_cpuCtx{ 0, {0}, 0, 0, -1, false},
 	m_guiDbgCtx{ "", false, true }
 {
 

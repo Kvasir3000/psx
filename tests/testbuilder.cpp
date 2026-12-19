@@ -66,6 +66,11 @@ namespace testing
 	TestBuilder& TestBuilder::addTestStoreWLR()
 	{
 		return addTest<TestStoreWLR>();
+	}	
+	
+	TestBuilder& TestBuilder::addBios()
+	{
+		return addTest<Bios>();
 	}
 
 	const std::vector<std::shared_ptr<Test>>& TestBuilder::build() const

@@ -25,11 +25,12 @@ psx::PlayStation::PlayStation() :
 							  addTestBranch().
 							  addTestJump().
 							  addTestArithmeticOps(). */
-							  addTestStoreWLR().
+							  //addTestStoreWLR().
+							  addBios().
 		                      build();
 
 	readProgramFile();
-	m_context->m_guiDbgCtx.disFilePath = "disFiles/TEST_STORE_WLR.dis";
+	m_context->m_guiDbgCtx.disFilePath = "disFiles/bios.dis";
 	initGUIDebugger(m_context);
 }
 
@@ -40,10 +41,10 @@ psx::PlayStation::~PlayStation()
 
 void psx::PlayStation::readProgramFile()
 {
-	for (uint32_t i = 0; i < m_cpu_tests.size(); i++)
+	/*for (uint32_t i = 0; i < m_cpu_tests.size(); i++)
 	{
 		disassemble(m_cpu_tests[i]->getName());
-	}
+	}*/
 }
 
 void psx::PlayStation::disassemble(const std::string& name)

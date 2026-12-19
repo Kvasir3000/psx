@@ -30,6 +30,8 @@ namespace psx
 			std::array<uint32_t, cpu_constants::NUMBER_OF_REGISTERS> registerFile;
 			uint32_t											     hi; 
 			uint32_t											     lo;	
+			int32_t                                                  dirtyRegister;
+			bool pendingJump;
 		};
 
 		struct GUIDebugContext
