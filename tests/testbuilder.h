@@ -32,6 +32,7 @@ namespace testing
 		TestBuilder& addTestBranch();
 		TestBuilder& addTestJump();
 		TestBuilder& addTestStoreWLR();
+		TestBuilder& addBios();
 
 		const std::vector<std::shared_ptr<Test>>& build() const;
 	};

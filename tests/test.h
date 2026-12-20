@@ -5,6 +5,7 @@
 #include <unordered_map>
 #include <memory>
 #include <string>
+#include <filesystem>
 #include "constants/cpu_constants.h"
 #include "cpu/opcodes.h"
 
@@ -36,6 +37,7 @@ private:
 
 public:
 	Test(std::string name);
+	void loadBinary(const std::filesystem::path binFile);
 
 	std::string			getName();
 	const std::uint8_t* getTestBin();

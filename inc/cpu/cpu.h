@@ -71,6 +71,11 @@ namespace mips
 		void executeDelayedBranch();
 		void executeDelayedLoad();
 
+		void updateContext();
+		void updateContextPC();
+		void updateContextRegisters();
+		void toggleRunCycle();
+
 		friend class Decoder<CPU>;
 	    Decoder<CPU> m_decoder;
 

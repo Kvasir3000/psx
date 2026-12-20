@@ -1,6 +1,6 @@
 #include "test.h"
 #include <fstream>
-#include <filesystem>
+#include <iostream>
 
 namespace testing
 {
@@ -8,6 +8,24 @@ namespace testing
 	Test::Test(std::string name) : m_name(name)
 	{
 
+	}
+
+	void Test::loadBinary(const std::filesystem::path binFile)
+	{
+		std::fstream bin(binFile, std::ios::binary | std::ios::in);
+		if (!bin.is_open())
+		{
+			std::cout << "Failed to open " << binFile.string() << ", aborting disasembly\n";
+		}
+
+		uint32_t numBytes = 0;
+		while (bin)
+		{
+			char byte;
+			bin.get(byte);
+			m_memory[numBytes] =  byte;
+			numBytes++;
+		}
 	}
 
 	void Test::addRtBaseOffsetOp(uint32_t opcode, uint32_t rt, uint32_t base, int16_t offset)

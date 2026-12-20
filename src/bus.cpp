@@ -7,7 +7,7 @@
 #include "../inc/cpu/opcodes.h"
 
 
-psx::BUS::BUS()
+psx::BUS::BUS() : m_guiData{ 0, StoreSize::BYTE, false }
 { 
 	m_memory.resize(MEMORY_SIZE);
 }
@@ -39,18 +39,21 @@ uint32_t psx::BUS::readWord(uint32_t addr)
 
 void psx::BUS::storeByte(uint32_t addr, uint8_t data)
 {
+	m_guiData.setBusWriteInfo(true, StoreSize::BYTE, addr);
 	m_memory[addr] = data;
 }
 
 
 void psx::BUS::storeHalfword(uint32_t addr, uint16_t data)
 {
+	m_guiData.setBusWriteInfo(true, StoreSize::HALFWORD, addr);
 	m_memory[addr] = data & cpu_constants::BYTE_MASK;
 	m_memory[addr + 1] = (data >> cpu_constants::BYTE_SIZE_BITS);
 }
 
 void psx::BUS::storeWord(uint32_t addr, uint32_t data)
 {
+	m_guiData.setBusWriteInfo(true, StoreSize::WORD, addr);
 	m_memory[addr] = data & cpu_constants::BYTE_MASK;
 	m_memory[addr + 1] = (data >> cpu_constants::BYTE_SIZE_BITS) & cpu_constants::BYTE_MASK;
 	m_memory[addr + 2] = (data >> (cpu_constants::BYTE_SIZE_BITS * 2)) & cpu_constants::BYTE_MASK;
@@ -71,3 +74,4 @@ uint32_t psx::BUS::getMemorySize()
 {
 	return MEMORY_SIZE;
 }
+
