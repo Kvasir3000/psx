@@ -66,6 +66,7 @@ set(CONSTANTS_SOURCES
    inc/constants/debugger_constants.h
    inc/constants/cpu_constants.h
    inc/constants/gte_constants.h
+   inc/constants/memory_map_constants.h
 )
 
 set(SOURCES

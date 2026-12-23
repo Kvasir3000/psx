@@ -9,7 +9,7 @@ namespace cpu_constants
 	constexpr uint32_t SECONDARY_OPCODE_MASK = 0x0000003F; /* bits 0....5  */
 	constexpr uint32_t IMMEDIATE_MASK = 0x0000FFFF; /* bits 0....16 */
 	constexpr uint32_t OFFSET_MASK = 0x0000FFFF; /* bits 0....16 */
-	constexpr uint32_t JUMP_TARGET_MASK = 0x00FFFFFF; /* bits 0....25 */
+	constexpr uint32_t JUMP_TARGET_MASK = 0x03FFFFFF; /* bits 0....25 */
 	constexpr uint32_t BREAK_CODE_MASK = 0x03FFFFC0; /* bits 6....25 */
 	constexpr uint32_t SA_OPCODE_MASK = 0x000007C0; /* bits 6....10 */
 	constexpr uint32_t RD_OPCODE_MASK = 0x0000F800; /* bits 11...15 */

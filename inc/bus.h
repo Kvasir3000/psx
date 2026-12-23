@@ -11,7 +11,7 @@ namespace psx
 	public:
 		BUS();
 		~BUS() {};
-		void     loadTest(std::shared_ptr<testing::Test>& test, uint32_t testSize);
+		void     loadTest(std::shared_ptr<testing::Test>& test, uint32_t testSize, uint32_t startAddr);
 		uint8_t  readByte(uint32_t addr);
 		uint16_t readHalfword(uint32_t addr);
 		uint32_t readWord(uint32_t addr);
@@ -48,7 +48,9 @@ namespace psx
 
 	private:
 		
-		static constexpr uint32_t MEMORY_SIZE = 0x7FFF10;
-		std::vector<uint8_t>	  m_memory;
+		std::vector<uint8_t>	  m_ram;
+		std::vector<uint8_t>	  m_biosROM;
+
+		std::vector<uint8_t>::iterator getMemPtr(uint32_t addr, bool& invalid);
 	};
 }

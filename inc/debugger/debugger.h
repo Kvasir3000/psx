@@ -15,7 +15,7 @@
 
 namespace psx
 {
-	class Debugger
+	class Tracer
 	{
 	private:
 #if defined CONSOLE_OUTPUT
@@ -26,8 +26,8 @@ namespace psx
 #endif
 		Mode m_mode;
 	public:
-		Debugger(std::filesystem::path outPath);
-		~Debugger();
+		Tracer(std::filesystem::path outPath);
+		~Tracer();
 	
 		void setMode(Mode mode);
 		void log(std::string message);

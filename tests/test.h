@@ -8,13 +8,14 @@
 #include <filesystem>
 #include "constants/cpu_constants.h"
 #include "cpu/opcodes.h"
+#include "../inc/constants/memory_map_constants.h"
+
 
 namespace testing
 { 
 class Test
 {
 private: 
-	static constexpr uint32_t				   MEMORY_SIZE = 0xFFFFF;
 	std::string								   m_name; 
 	std::unordered_map<std::string, uint32_t>  m_labelAddrMap;
 
@@ -49,7 +50,7 @@ public:
 
 	uint32_t    m_instructionCounter = 0;
  protected: 
-	uint8_t   m_memory[MEMORY_SIZE] = { 0 };
+	uint8_t   m_memory[psx::RAM_SIZE] = { 0 };
 	struct InstructionDescriptor
 	{
 		uint8_t  sa;

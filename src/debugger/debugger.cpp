@@ -4,7 +4,7 @@
 
 namespace psx
 {
-	Debugger::Debugger(std::filesystem::path outPath)
+	Tracer::Tracer(std::filesystem::path outPath)
 	{
 #if !defined CONSOLE_OUTPUT
 		m_traceFile.open(outPath);
@@ -16,24 +16,24 @@ namespace psx
 #endif
 	}
 
-	psx::Debugger::~Debugger()
+	psx::Tracer::~Tracer()
 	{
 #if !defined CONSOLE_OUTPUT
 		m_traceFile.close();
 #endif
 	}
 
-	void Debugger::setMode(Mode mode)
+	void Tracer::setMode(Mode mode)
 	{
 		m_mode = mode;
 	}
 
-	void Debugger::log(std::string message)
+	void Tracer::log(std::string message)
 	{
 		OUTPUT_STREAM << message << "\n";
 	}
 
-	void Debugger::logWarning(std::string message)
+	void Tracer::logWarning(std::string message)
 	{
 		if (m_mode == Mode::DIS)
 		{
@@ -42,7 +42,7 @@ namespace psx
 		OUTPUT_STREAM << "WARNING: " << message << "\n";
 	}
 
-	void Debugger::logPC(uint32_t pc)
+	void Tracer::logPC(uint32_t pc)
 	{
 		if (m_mode == Mode::DIS)
 		{
@@ -52,7 +52,7 @@ namespace psx
 		OUTPUT_STREAM << "PC=0x" << SET_ADDRES_STYLE << pc << "-> " << std::dec;
 	}
 
-	void Debugger::logDelayedBranch(uint32_t pc)
+	void Tracer::logDelayedBranch(uint32_t pc)
 	{
 		if (m_mode == Mode::DIS)
 		{

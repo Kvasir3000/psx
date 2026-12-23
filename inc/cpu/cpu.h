@@ -36,7 +36,7 @@ namespace mips
 
 		std::shared_ptr<psx::Context>                                  m_context;
 		std::shared_ptr<psx::BUS>									   m_bus;
-		std::shared_ptr<psx::Debugger>                                 m_debugger;
+		std::shared_ptr<psx::Tracer>                                 m_tracer;
 		std::array<uint32_t, cpu_constants::NUMBER_OF_REGISTERS>       m_registerFile;
 		uint32_t                                                       m_hi;
 		uint32_t                                                       m_lo;
@@ -65,7 +65,8 @@ namespace mips
 
 
 
-
+		 
+		void scanTTL();
 		void fetchInstruction();
 		void executeInstruction();
 		void executeDelayedBranch();
@@ -94,7 +95,7 @@ namespace mips
 		template<typename Type, typename HiLoArithmeticOp>
 		void executeHiLoArithmeticOp(const std::string& mnemonic, const HiLoArithmeticOp& arithmeticOp);
 		template<typename Type, typename ArithmeticOp>
-		void executeImmediateArithmeticOp(const std::string&  mnemonic, const ArithmeticOp& arithmeticOp, bool catchException);
+		void executeImmediateArithmeticOp(const std::string& mnemonic, const ArithmeticOp& arithmeticOp, bool catchException);
 		template<typename BranchZeroOp>
 		void executeBranchZeroOp(const std::string& mnemonic, const BranchZeroOp& branchCondition);
 		template<typename BranchOp>

@@ -16,10 +16,13 @@ namespace mips
 	template<typename Type>
 	struct Register
 	{
-		Register(uint32_t idx, Type v)
+		Register(uint32_t idx, Type v, bool traceEnabled=false)
 		{
-			name = REGISTER_NAMING_MAP[idx];
 			value = v;
+			if (traceEnabled)
+			{
+				name = REGISTER_NAMING_MAP[idx];
+			};
 		};
 		Type value;
 		std::string name;
@@ -30,13 +33,16 @@ namespace mips
 	template<typename Type>
 	struct Immediate
 	{
-		Immediate(Type v)
+		Immediate(Type v, bool traceEnabled=false)
 		{
-			std::stringstream stream;
-			stream << std::hex << std::setw(4) << std::setfill('0') << v;
-			//name = "$" + std::to_string(v);
-			name = "0x" + stream.str();
 			value = v;
+			if (traceEnabled)
+			{
+				std::stringstream stream;
+				stream << std::hex << std::setw(4) << std::setfill('0') << v;
+				//name = "$" + std::to_string(v);
+				name = "0x" + stream.str();
+			}
 		};
 		Type value;
 		std::string name;
@@ -44,11 +50,14 @@ namespace mips
 
 	struct COPRegister
 	{
-		COPRegister(uint32_t copIdx, uint32_t regIdx, uint32_t v)
+		COPRegister(uint32_t copIdx, uint32_t regIdx, uint32_t v, bool traceEnabled=false)
 		{
-			std::string cop_name = (copIdx == 0) ? "$COP0" : "$GTE";
-			name = cop_name + "_r" + std::to_string(regIdx);
 			value = v;
+			if (traceEnabled)
+			{
+				std::string cop_name = (copIdx == 0) ? "$COP0" : "$GTE";
+				name = cop_name + "_r" + std::to_string(regIdx);
+			}
 		};
 		uint32_t value;
 		std::string name;

@@ -23,8 +23,12 @@ namespace testing
 		{
 			char byte;
 			bin.get(byte);
-			m_memory[numBytes] =  byte;
+			m_memory[numBytes] = byte;
 			numBytes++;
+		}
+		if (binFile.string() == "bios/bios.bin")
+		{
+			m_labelAddrMap["bios"] = psx::KSEG1_BIOS_ROM;
 		}
 	}
 
@@ -110,7 +114,11 @@ namespace testing
 		if (m_labelAddrMap.find("main") != m_labelAddrMap.end())
 		{
 			return m_labelAddrMap["main"];
-		};
+		}
+		else if (m_labelAddrMap.find("bios") != m_labelAddrMap.end())
+		{
+			return m_labelAddrMap["bios"];
+		}
 		return 0; 
 	}
 
@@ -140,7 +148,7 @@ namespace testing
 
 	uint32_t Test::getSize()
 	{
-		return MEMORY_SIZE;
+		return m_labelAddrMap.find("bios") != m_labelAddrMap.end()? psx::BIOS_ROM_SIZE : psx::RAM_SIZE;
 	}
 
 	void Test::link()
@@ -219,7 +227,7 @@ namespace testing
 		std::filesystem::path bin = dir.string() + m_name + ".bin";
 		std::fstream binFile(bin, std::fstream::binary | std::ios::out);
 		bool opened = binFile.is_open();
-		binFile.write((const char*)m_memory, MEMORY_SIZE);
+		binFile.write((const char*)m_memory, psx::RAM_SIZE);
 		binFile.close();
 	}
 

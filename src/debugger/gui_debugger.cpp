@@ -6,6 +6,7 @@
 #include "../../inc/cpu/operands.h"
 #include "../../psx/tests/registermap.h"
 #include "../../psx/tests/registermap.h"
+#include "../inc/constants/memory_map_constants.h"
 
 #include <stdio.h>        
 #include <stdlib.h>        
@@ -60,6 +61,7 @@ uint32_t                        g_goToAddr = 0;
 uint32_t                        g_goToAddrCache = 0;
 uint32_t                        g_goToAddrFlag = false;
 
+std::vector<char>               g_ttlData;
 
 ImGuiWindowFlags g_windowFlags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoTitleBar;
 bool  g_goToPC = false;
@@ -514,9 +516,20 @@ void renderTerminalWindow(std::shared_ptr<psx::Context>& simulationContext)
     ImVec2 terminalPosition = { viewPort->WorkPos.x + (viewPort->WorkSize.x / 2 - 700.00f), viewPort->WorkPos.y };
     ImGui::SetWindowPos("Terminal", terminalPosition);
     ImVec2 terminalSize = {740.00f, viewPort->WorkSize.y };
+    uint32_t charInAline = 0;
     ImGui::SetWindowSize(terminalSize);
     ImGui::SeparatorText("Terminal");
-    ImGui::Text(">");
+    if (simulationContext->m_guiDbgCtx.ttyDirty)
+    {
+        g_ttlData.push_back(simulationContext->m_guiDbgCtx.ttyChar);
+        simulationContext->m_guiDbgCtx.ttyDirty = false;
+    }
+    std::string tllContent = "";
+    for (uint32_t i = 0; i < g_ttlData.size(); i++)
+    {
+        tllContent += g_ttlData[i];
+    }
+    ImGui::Text(tllContent.c_str());
     ImGui::End();
 
     ImVec2 p0 = { viewPort->WorkPos.x + (viewPort->WorkSize.x / 2 - 700.00f) + 740.00f, viewPort->WorkPos.y };
@@ -548,22 +561,20 @@ void renderDisWindow(std::shared_ptr<psx::Context>& simulationContext)
     if (g_goToPC)
     {
         float lineHeight = ImGui::GetTextLineHeightWithSpacing();
-        ImGui::SetScrollY((simulationContext->m_cpuCtx.pc / 4) * lineHeight - (ImGui::GetWindowHeight() / 2));
+        ImGui::SetScrollY(((simulationContext->m_cpuCtx.pc - psx::KSEG1_BIOS_ROM) / 4) * lineHeight - (ImGui::GetWindowHeight() / 2));
         g_goToPC = false;
     }
 
-    if (!simulationContext->m_guiDbgCtx.breakMode)
+    if (simulationContext->m_guiDbgCtx.breakMode)
     {
-        for (auto& selectedLine : g_selectedLines)
+        for (auto& selectedLine : simulationContext->m_guiDbgCtx.breakPointLines)
         {
-            if (simulationContext->m_cpuCtx.pc == (selectedLine.first * 4) && selectedLine.second && !simulationContext->m_cpuCtx.pendingJump)
+            if (simulationContext->m_cpuCtx.pc == selectedLine.first && selectedLine.second)
             {
-                simulationContext->m_guiDbgCtx.breakMode = true;
-                simulationContext->m_guiDbgCtx.runCycle = false;
                 if (g_scrolDisWindow)
                 {
                     float lineHeight = ImGui::GetTextLineHeightWithSpacing();
-                    uint32_t instructionCount = simulationContext->m_cpuCtx.pc / 4;
+                    uint32_t instructionCount = (simulationContext->m_cpuCtx.pc - psx::KSEG1_BIOS_ROM) / 4;
                     ImGui::SetScrollY((instructionCount * lineHeight - ImGui::GetWindowHeight() / 2));
                     g_scrolDisWindow = false;
                 }
@@ -576,23 +587,23 @@ void renderDisWindow(std::shared_ptr<psx::Context>& simulationContext)
     {
         for (uint32_t row = clipper.DisplayStart; row < clipper.DisplayEnd; row++)
         {
-            // Search for track in demo example
+            uint32_t pc = row * 4 + psx::KSEG1_BIOS_ROM;
             char buf[80];
-            sprintf(buf, "0x%08x      %s", row * 4, g_disFile[row].c_str());
-            bool pcBreak = simulationContext->m_guiDbgCtx.breakMode && simulationContext->m_cpuCtx.pc == (row * 4);
+            sprintf(buf, "0x%08x      %s", pc, g_disFile[row].c_str());
+            bool pcBreak = simulationContext->m_guiDbgCtx.breakMode && simulationContext->m_cpuCtx.pc == (row * 4 + psx::KSEG1_BIOS_ROM);
             if (pcBreak)
             {
                 ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.40f, 1.0f, 0.40f, 1.0f));
             }
-            if (ImGui::Selectable(buf, g_selectedLines.find(row) != g_selectedLines.end()))
+            if (ImGui::Selectable(buf, simulationContext->m_guiDbgCtx.breakPointLines.find(pc) != simulationContext->m_guiDbgCtx.breakPointLines.end()))
             {
-                if (g_selectedLines.find(row) == g_selectedLines.end())
+                if (simulationContext->m_guiDbgCtx.breakPointLines.find(pc) == simulationContext->m_guiDbgCtx.breakPointLines.end())
                 {
-                    g_selectedLines[row] = true;
+                    simulationContext->m_guiDbgCtx.breakPointLines[pc] = true;
                 }
                 else
                 {
-                    g_selectedLines.erase(row);
+                    simulationContext->m_guiDbgCtx.breakPointLines.erase(pc);
                 }
             }
             if (pcBreak)
@@ -811,7 +822,7 @@ void renderMemory(std::shared_ptr<psx::Context>& simulationContext)
     {
         if (bus->m_guiData.addr)
         {
-            uint32_t addrY = ((bus->m_guiData.addr >> 4) << 4) / rowBytes;
+            uint32_t addrY = (((bus->m_guiData.addr - psx::KSEG1_BIOS_ROM) >> 4) << 4) / rowBytes;
             ImGui::SetScrollY((addrY * ImGui::GetFrameHeightWithSpacing()) - (ImGui::GetWindowHeight() * 0.5f));
             g_scrollMemoryWindow = false;
         }
@@ -825,12 +836,12 @@ void renderMemory(std::shared_ptr<psx::Context>& simulationContext)
     }
 
 
-    memoryClipper.Begin(bus->getMemorySize() / rowBytes);
+    memoryClipper.Begin(bus->getMemorySize() / rowBytes); // clipper would not be able to support full ps1 memory view, find a solution for this
     while (memoryClipper.Step())
     {
         for (uint32_t row = memoryClipper.DisplayStart; row < memoryClipper.DisplayEnd; row++)
         {
-            auto byte = [&](uint32_t i)->uint8_t { return bus->readByte(row * rowBytes + i); };
+            auto byte = [&](uint32_t i)->uint8_t { return bus->readByte(row * rowBytes + i + psx::KSEG1_BIOS_ROM); };
 
             ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.45f, 0.45f, 0.45f, 1.0f));
             ImGui::Text("0x%08x     ", row * rowBytes);
@@ -843,14 +854,14 @@ void renderMemory(std::shared_ptr<psx::Context>& simulationContext)
 
             //ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.5f);
        
-            for (uint32_t i = 0; i < rowBytes; i++)
+            for (uint64_t i = 0; i < rowBytes; i++)
             {
-                uint32_t memoryAddr = row * rowBytes + i;
-                uint32_t size = static_cast<uint32_t>(bus->m_guiData.storeSize);
+                uint64_t memoryAddr = row * rowBytes + i + psx::KSEG1_BIOS_ROM;
+                uint64_t size = static_cast<uint64_t>(bus->m_guiData.storeSize);
 
                 bool highlightAddr = bus->m_guiData.addr <= memoryAddr && bus->m_guiData.addr + size >= memoryAddr;
                 highlightAddr = highlightAddr && bus->m_guiData.dirty && simulationContext->m_guiDbgCtx.breakMode;
-                bool higlightGoToAddr = g_goToAddrFlag && memoryAddr == g_goToAddr;
+                bool highlightGoToAddr = g_goToAddrFlag && memoryAddr == g_goToAddr + psx::KSEG1_BIOS_ROM;
 
                 ImGui::SameLine();
                 char buf[3];
@@ -863,7 +874,7 @@ void renderMemory(std::shared_ptr<psx::Context>& simulationContext)
                     ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.84f, 0.0f, 0.0f, 1.0f));
                 }
 
-                if (higlightGoToAddr)
+                if (highlightGoToAddr)
                 {
                     ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.84f, 0.84f, 0.0f, 1.0f));
                 }
@@ -882,7 +893,7 @@ void renderMemory(std::shared_ptr<psx::Context>& simulationContext)
                     ImGui::PopStyleColor(1);
                 }
 
-                if (higlightGoToAddr)
+                if (highlightGoToAddr)
                 {
                     ImGui::PopStyleColor(1);
                 }

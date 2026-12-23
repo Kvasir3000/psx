@@ -13,16 +13,16 @@ namespace psx
 	{
 	private:
 		std::shared_ptr<BUS>      m_bus;
-		bool                      m_isDebugMode;
-		std::shared_ptr<Debugger> m_debugger;
+		bool                      m_traceEnabled;
+		std::shared_ptr<Tracer> m_tracer;
 		bool					  m_showGUI;
 
 	public:
-		Context(std::shared_ptr<BUS> bus, std::shared_ptr<psx::Debugger> debugger);
+		Context(std::shared_ptr<BUS> bus, std::shared_ptr<psx::Tracer> debugger);
 		std::shared_ptr<BUS> getBus();
-		bool isDebug();
+		bool isTraceEnabled();
 		bool showGUI();
-		std::shared_ptr<Debugger> getDebugger();
+		std::shared_ptr<Tracer> getTracer();
 
 		struct CPUContext
 		{
@@ -31,7 +31,6 @@ namespace psx
 			uint32_t											     hi; 
 			uint32_t											     lo;	
 			int32_t                                                  dirtyRegister;
-			bool pendingJump;
 		};
 
 		struct GUIDebugContext
@@ -39,6 +38,9 @@ namespace psx
 			std::string				  disFilePath;
 			bool                      runCycle;
 			bool                      breakMode;
+			char                      ttyChar; 
+			bool                      ttyDirty;
+			std::unordered_map<uint32_t, bool> breakPointLines;
 		};
 		CPUContext		m_cpuCtx;
 		GUIDebugContext m_guiDbgCtx;

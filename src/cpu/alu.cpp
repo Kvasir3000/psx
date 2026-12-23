@@ -2,6 +2,7 @@
 
 #include "../../inc/cpu/cpu.h"
 #include "../../inc/constants/debugger_constants.h"
+#include <chrono>
 
 template <typename Type, typename ArithmeticOp>
 void mips::CPU::executeRegisterArithmeticOp(const std::string& mnemonic, const ArithmeticOp& arithmeticOp, bool catchException)
@@ -17,10 +18,10 @@ void mips::CPU::executeRegisterArithmeticOp(const std::string& mnemonic, const A
 	m_registerFile[rdIdx] = static_cast<uint32_t>(result); // ?
 
 	
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
 		Register<Type> rd = Register<Type>(rdIdx, m_registerFile[rdIdx]);
-		m_debugger->logGenericRegOp(mnemonic, rd, rs, rt);		
+		m_tracer->logGenericRegOp(mnemonic, rd, rs, rt);		
 	}
 
 	if (catchException && checkOverflow(rs.value, rt.value, result))
@@ -40,9 +41,9 @@ void mips::CPU::executeHiLoArithmeticOp(const std::string& mnemonic, const HiLoA
 
 	arithmeticOp(rs.value, rt.value);
 
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
-		m_debugger->logHiLoArithmeticOp(mnemonic, (Type)m_hi, (Type)m_lo, rs, rt);
+		m_tracer->logHiLoArithmeticOp(mnemonic, (Type)m_hi, (Type)m_lo, rs, rt);
 	}
 }
 
@@ -57,10 +58,10 @@ void mips::CPU::executeImmediateArithmeticOp(const std::string& mnemonic, const 
 	Immediate<Type> immediate = Immediate<Type>(m_instruction.getImmediate());
 
 	Type result = arithmeticOp(rs.value, immediate.value);
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
 		rt.set_value(result);
-		m_debugger->logGenericRegOp(mnemonic, rt, rs, immediate);
+		m_tracer->logGenericRegOp(mnemonic, rt, rs, immediate);
 	}
 
 	if (catchException && checkOverflow(m_registerFile[rsIdx], immediate.value, result))
@@ -85,10 +86,10 @@ void mips::CPU::executeBranchZeroOp(const std::string& mnemonic, const BranchZer
 		m_delaySlot.targetAddr = m_pc + cpu_constants::WORD_SIZE_BYTES + (offset.value << 2);
 	}
 
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
 		bool ignoreBranch = m_delaySlot.status != cpu_constants::DelaySlotState::Pending;
-		m_debugger->logBranchOp(mnemonic, ignoreBranch, m_delaySlot.targetAddr, rs, offset);
+		m_tracer->logBranchOp(mnemonic, ignoreBranch, m_delaySlot.targetAddr, rs, offset);
 	}
 };
 
@@ -107,10 +108,10 @@ void mips::CPU::executeBranchOp(const std::string& mnemonic, const BranchOp& bra
 		m_delaySlot.targetAddr = m_pc + cpu_constants::WORD_SIZE_BYTES + (offset.value << 2);
 	}
 	
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
 		bool ignoreBranch = m_delaySlot.status != cpu_constants::DelaySlotState::Pending;
-		m_debugger->logBranchOp(mnemonic, ignoreBranch, m_delaySlot.targetAddr, rs, rt, offset);
+		m_tracer->logBranchOp(mnemonic, ignoreBranch, m_delaySlot.targetAddr, rs, rt, offset);
 	}
 }
 
@@ -119,9 +120,9 @@ void mips::CPU::executeJumpOp(const std::string& mnemonic)
 	uint32_t target = m_instruction.getJumpTarget();
 	m_delaySlot.status = cpu_constants::DelaySlotState::Pending;
 	m_delaySlot.targetAddr = ((m_pc + cpu_constants::WORD_SIZE_BYTES) & cpu_constants::PC_HIGH_BITS_MASK) | (target << 2);
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
-		m_debugger->logBranchOp(mnemonic, false, m_delaySlot.targetAddr, Immediate<uint32_t>(target));
+		m_tracer->logBranchOp(mnemonic, false, m_delaySlot.targetAddr, Immediate<uint32_t>(target));
 	}
 }
 
@@ -139,9 +140,9 @@ void mips::CPU::excecuteJumpRegisterOp(const std::string& mnemonic)
 	m_delaySlot.status = cpu_constants::DelaySlotState::Pending; 
 	m_delaySlot.targetAddr = rs.value;
 
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
-		m_debugger->logGenericRegOp(mnemonic, rs);
+		m_tracer->logGenericRegOp(mnemonic, rs);
 	}
 }
 
@@ -166,14 +167,13 @@ void mips::CPU::executeLoadOp(const std::string& mnemonic, const LoadOp& loadOp)
 
 	m_delayLoads.emplace(load);
 
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
-		m_debugger->logMemoryOp(mnemonic, rt, offset, base);
-	}
-
-	if (isAligned(addr, load.size))
-	{
-		m_debugger->logWarning("Accessed unaligned memory ^");;
+		m_tracer->logMemoryOp(mnemonic, rt, offset, base);
+		if (isAligned(addr, load.size))
+		{
+			m_tracer->logWarning("Accessed unaligned memory ^");;
+		}
 	}
 }
 
@@ -195,11 +195,11 @@ void mips::CPU::executeLoadWordLROp(const std::string& mnemonic, const AdjustWor
 	}
 	uint32_t result = adjustWord(sourceRt, effectiveAddr, word);
 
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
 		Register<uint32_t> base = Register<uint32_t>(baseIdx, m_registerFile[baseIdx]);
 		Register<uint32_t> rt   = Register<uint32_t>(rtIdx, m_registerFile[rtIdx]);
-		m_debugger->logMemoryOp(mnemonic, rt, offset, base);
+		m_tracer->logMemoryOp(mnemonic, rt, offset, base);
 	}
 
 	DelayLoad load;
@@ -226,14 +226,14 @@ void mips::CPU::executeCopOp(const std::string& mnemonic, const CopOp& copOp)
 
 	copOp(rtIdx, rdIdx);
 
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
 		uint32_t		   copIdx = m_instruction.getCOPIdx();
 		Register<uint32_t> rt = Register<uint32_t>(rtIdx, m_registerFile[rtIdx]);
 		COPRegister        rd = COPRegister(copIdx, rdIdx, m_copMap[copIdx]->readDataRegister(rdIdx));
-		m_debugger->logGenericRegOp(mnemonic, rt, rd);
+		m_tracer->logGenericRegOp(mnemonic, rt, rd);
+		raiseException("Coprocessor unusable");
 	}
-	raiseException("Coprocessor unusable");
 }
 
 template<typename CopLoadStoreOp>
@@ -249,16 +249,16 @@ void mips::CPU::executeCopLoadStoreOp(const std::string& mnemonic, const CopLoad
 
 	copOp(addr, rtIdx);
 
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
 		COPRegister	rt = COPRegister(2, rtIdx, m_gte.readDataRegister(rtIdx));
-		m_debugger->logMemoryOp(mnemonic, rt, offset, base);
+		m_tracer->logMemoryOp(mnemonic, rt, offset, base);
 	}
 
 
 	if (isAligned(addr, cpu_constants::LoadSize::Word))
 	{
-		m_debugger->logWarning("Accessed unaligned memory ^");
+		m_tracer->logWarning("Accessed unaligned memory ^");
 	}
 
 	raiseException("Coprocessor unusable bit is not implemented yet");
@@ -270,10 +270,10 @@ void mips::CPU::executeMovHiLo(const std::string& mnemonic, const MovOp& movOp)
 {
 	uint32_t regIdx = movOp();
 
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
 		Register<uint32_t> reg = Register<uint32_t>(regIdx, m_registerFile[regIdx]);
-		m_debugger->logGenericRegOp(mnemonic, reg);
+		m_tracer->logGenericRegOp(mnemonic, reg);
 	}
 }
 
@@ -282,7 +282,7 @@ void mips::CPU::executeStoreOp(const std::string& mnemonic, const StoreOp& store
 {
 	uint32_t            rtIdx = m_instruction.getRT();
 	uint32_t            baseIdx = m_instruction.getBase();
-	
+
 	Register<uint32_t>  rt = Register<uint32_t>(rtIdx, m_registerFile[rtIdx]);
 	Register<uint32_t>  base = Register<uint32_t>(baseIdx, m_registerFile[baseIdx]);
 	Immediate<int32_t>  offset = Immediate<int32_t>(m_instruction.getOffset());
@@ -290,12 +290,11 @@ void mips::CPU::executeStoreOp(const std::string& mnemonic, const StoreOp& store
 	uint32_t addr = offset.value + m_registerFile[baseIdx];
 	storeOp(addr, m_registerFile[rtIdx]);
 	
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
-		m_debugger->logMemoryOp(mnemonic, rt, offset, base);
+		m_tracer->logMemoryOp(mnemonic, rt, offset, base);
+		raiseException("Store exceptions are not implemented yet"); 
 	}
-
-	raiseException("Store exceptions are not implemented yet"); 
 }
 
 template<typename SourceValue, typename ShiftValue>
@@ -305,10 +304,10 @@ void mips::CPU::executeShiftOp(const std::string& mnemonic, const SourceValue& s
 
 	m_registerFile[rdIdx] = leftShift? source.value << shift.value : source.value >> shift.value;
 
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
 		Register<uint32_t> rd = Register<uint32_t>(rdIdx, m_registerFile[rdIdx]);
-		m_debugger->logGenericRegOp(mnemonic, rd, source, shift);
+		m_tracer->logGenericRegOp(mnemonic, rd, source, shift);
 	}
 }
 
@@ -325,10 +324,10 @@ void mips::CPU::executeRegisterSetOnOp(const std::string& mnemonic, const SetOp&
 
 	m_registerFile[rdIdx] = setOp(rt.value, rs.value);
 
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
 		Register<Type> rd = Register<Type>(rdIdx, m_registerFile[rdIdx]);
-		m_debugger->logGenericRegOp(mnemonic, rd, rs, rt);
+		m_tracer->logGenericRegOp(mnemonic, rd, rs, rt);
 	}
 }
 
@@ -343,10 +342,10 @@ void mips::CPU::executeImmediateSetOnOp(const std::string& mnemonic, const SetOp
 
 	m_registerFile[rtIdx] = setOp(rs.value, immediate.value);
 
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
 		Register<Type> rt = Register<Type>(rtIdx, m_registerFile[rtIdx]);
-		m_debugger->logGenericRegOp(mnemonic, rt, rs, immediate);
+		m_tracer->logGenericRegOp(mnemonic, rt, rs, immediate);
 	}
 }
 
@@ -367,9 +366,9 @@ void mips::CPU::executeStoreWordLROp(const std::string& mnemonic, const AdjustWo
 	uint32_t adjustedWord = adjustWord(memoryWord, rt.value, effectiveAddr & cpu_constants::WORD_ALIGNED_MASK);
 	m_bus->storeWord(alignedAddr, adjustedWord);
 
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
-		m_debugger->logMemoryOp(mnemonic, rt, offset, base);
+		m_tracer->logMemoryOp(mnemonic, rt, offset, base);
 	}
 }
 
@@ -475,7 +474,7 @@ void mips::CPU::cop()
 {
 	uint32_t    copIdx = m_instruction.getCOPIdx();
 	std::string warning = "COP" + std::to_string(copIdx) + " is note implemented yet";
-	m_debugger->logWarning(warning);
+	m_tracer->logWarning(warning);
 }
 
 void mips::CPU::ctc2()
@@ -496,7 +495,7 @@ void mips::CPU::div()
 			}
 			else
 			{
-				m_debugger->logWarning("Instruction tried to divide by 0: ");
+				m_tracer->logWarning("Instruction tried to divide by 0: ");
 			}
 			return 0;
 	};
@@ -514,7 +513,7 @@ void mips::CPU::divu()
 			}
 			else
 			{
-				m_debugger->logWarning("Instruction tried to divide by 0: ");
+				m_tracer->logWarning("Instruction tried to divide by 0: ");
 			}
 			return 0;
 	};
@@ -573,10 +572,10 @@ void mips::CPU::lui()
     
 	m_registerFile[rtIdx] = immediate.value << 16;
 
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
 		Register<uint32_t> rt = Register<uint32_t>(rtIdx, m_registerFile[rtIdx]);
-		m_debugger->logGenericRegOp("lui", rt, immediate);
+		m_tracer->logGenericRegOp("lui", rt, immediate);
 	}
 }
 
@@ -845,7 +844,7 @@ void mips::CPU::swr()
 
 void mips::CPU::syscall()
 {
-	m_debugger->logWarning("SYSCALL is not implement yet");
+	m_tracer->logWarning("SYSCALL is not implement yet");
 }
 
 void mips::CPU::xor_()

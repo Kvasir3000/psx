@@ -3,13 +3,15 @@
 
 #include "../../inc/cpu/cpu.h"
 #include "../../inc/cpu/decoder.h"
+#include "../tests/registermap.h"
+#include <chrono>
 
 mips::CPU::CPU(std::shared_ptr<psx::Context> context) :
 	m_context(context),
 	m_pc(0)
 {
 	m_bus = m_context->getBus();
-	m_debugger = m_context->getDebugger();
+	m_tracer = m_context->getTracer();
 
 	m_registerFile.fill(0);
 
@@ -31,14 +33,14 @@ bool mips::CPU::emuCycle()
 	{
 		return false;
 	}
-	
 
 	if (m_delaySlot.status != cpu_constants::DelaySlotState::Execute)
 	{
-		if (m_context->isDebug() && m_context->m_guiDbgCtx.breakMode && !m_context->m_guiDbgCtx.runCycle)
+		if (m_context->m_guiDbgCtx.breakMode && !m_context->m_guiDbgCtx.runCycle)
 		{
 			return true;
 		}
+
 		fetchInstruction();
 		m_instructionCallback = m_decoder.getCallback(m_instruction);
 		executeInstruction();
@@ -50,7 +52,6 @@ bool mips::CPU::emuCycle()
 		executeDelayedBranch();
 		updateContextPC();
 		toggleRunCycle();
-		m_context->m_cpuCtx.pendingJump = false;
 	}
 	
 	if (!m_delayLoads.empty() && m_delayLoads.front().status == cpu_constants::DelaySlotState::Execute)
@@ -59,7 +60,19 @@ bool mips::CPU::emuCycle()
 		updateContext();
 	}
 
+
 	return true; 
+}
+
+
+void mips::CPU::scanTTL()
+{
+	using namespace testing;
+	if ((m_pc == 0xA0 && m_registerFile[t1] == 0x3C) || (m_pc == 0xB0 && m_registerFile[t1] == 0x3D))
+	{
+		m_context->m_guiDbgCtx.ttyChar = m_registerFile[a0];
+		m_context->m_guiDbgCtx.ttyDirty = true; 
+	}
 }
 
 void mips::CPU::fetchInstruction()
@@ -70,6 +83,7 @@ void mips::CPU::fetchInstruction()
 
 void mips::CPU::executeInstruction()
 {
+	scanTTL();
 	if (m_delaySlot.status == cpu_constants::DelaySlotState::Pending)
 	{
 		m_delaySlot.status = cpu_constants::DelaySlotState::Execute;
@@ -82,7 +96,10 @@ void mips::CPU::executeInstruction()
 	
 	if (m_instructionCallback)
 	{
-		m_debugger->logPC(m_pc);
+		if (m_context->isTraceEnabled())
+		{
+			m_tracer->logPC(m_pc);
+		}
 		(this->*m_instructionCallback)();
 		m_instructionCallback = 0;
 	}
@@ -94,15 +111,14 @@ void mips::CPU::executeDelayedBranch()
 
 	m_pc = m_delaySlot.targetAddr;
 
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
-		m_debugger->logDelayedBranch(m_pc);
+		m_tracer->logDelayedBranch(m_pc);
 	}
 
 
 	m_delaySlot.status = cpu_constants::DelaySlotState::None;
 	m_delaySlot.targetAddr = 0;
-
 }
 
 void mips::CPU::executeDelayedLoad()
@@ -113,10 +129,10 @@ void mips::CPU::executeDelayedLoad()
 
 	m_registerFile[load.registerIdx] = load.data;
 
-	if (m_context->isDebug())
+	if (m_context->isTraceEnabled())
 	{
 		Register<uint32_t> rt = Register<uint32_t>(load.registerIdx, m_registerFile[load.registerIdx]);
-		m_debugger->logDelayedLoadOp(rt, load.sign, load.size);
+		m_tracer->logDelayedLoadOp(rt, load.sign, load.size);
 	}
 
 	m_delayLoads.pop();
@@ -134,6 +150,12 @@ void mips::CPU::toggleRunCycle()
 void mips::CPU::updateContextPC()
 {
 	m_context->m_cpuCtx.pc = m_pc;
+	if (m_context->m_guiDbgCtx.breakPointLines.find(m_pc) != m_context->m_guiDbgCtx.breakPointLines.end() && 
+		m_delaySlot.status != cpu_constants::DelaySlotState::Execute)
+	{
+		m_context->m_guiDbgCtx.runCycle = false;
+		m_context->m_guiDbgCtx.breakMode = true;
+	}
 }
 
 void mips::CPU::updateContextRegisters()
@@ -152,16 +174,15 @@ void mips::CPU::updateContextRegisters()
 
 void mips::CPU::updateContext()
 {
-	toggleRunCycle();
 	updateContextPC();
+	toggleRunCycle();
 	updateContextRegisters();
-	m_context->m_cpuCtx.pendingJump = m_delaySlot.status == cpu_constants::DelaySlotState::Execute;
 }
 
 void mips::CPU::raiseException(std::string exception)
 {
 	//std::string exception = exceptionType + " exception raised, COP0 is not implemented yet";
-	m_debugger->logWarning(exception);
+	m_tracer->logWarning(exception);
 }
 
 bool mips::CPU::checkOverflow(int32_t num1, int32_t num2, int32_t result)
